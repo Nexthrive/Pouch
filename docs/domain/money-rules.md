@@ -3,7 +3,8 @@
 Changes touching these rules are **L2** (see `docs/process/risk-levels.md`).
 
 ## Amounts
-- Store as integer **minor units**: DB `bigint`, JSON string, TS `bigint` or validated string.
+- Store as integer **minor units**: SQLite `INTEGER` (Postgres `bigint` later), JSON string, TS `bigint` or validated string.
+- Never let an amount or a sum pass through a JS `number`, including inside the database driver.
 - Always paired with ISO 4217 `currency` (e.g. `IDR` = 0 decimals, `USD` = 2).
 - Never use float math or `parseFloat` on amounts. Use `packages/shared/money`.
 - Amount is always positive; direction comes from `type` (`income` | `expense` | `transfer_out` | `transfer_in`).
@@ -18,16 +19,16 @@ Changes touching these rules are **L2** (see `docs/process/risk-levels.md`).
 - If cached later: add reconciliation job + ADR.
 
 ## Time
-- Store `occurred_at` as `timestamptz` (UTC). Store `created_at`/`updated_at` too.
-- Monthly grouping uses the user's timezone (stored on user profile).
+- Store `occurred_at` in UTC (SQLite epoch milliseconds; Postgres `timestamptz` later). Store `created_at`/`updated_at` too.
+- Daily, weekly, and monthly grouping uses the phone's timezone.
 
 ## Deletion
 - Soft delete (`deleted_at`). All reads filter `deleted_at IS NULL`.
 - Deleting an account with transactions → archive, not hard delete.
 
-## Ownership
+## Ownership (server only; the MVP has no accounts)
 - Every row with user data has `user_id`. Every query filters by it.
 - Accessing another user's resource returns 404.
 
 ## Must-have tests
-Transfer atomicity · balance calculation · cross-user access denied · money parse/format edge cases (0, large values, invalid input, decimals for IDR).
+Transfer atomicity · balance calculation · cross-user access denied (server only) · money parse/format edge cases (0, large values, invalid input, decimals for IDR).

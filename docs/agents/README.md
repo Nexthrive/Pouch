@@ -3,7 +3,7 @@
 Money tracker app: Expo/React Native mobile + modular-monolith API in one pnpm monorepo.
 Respond to the user in Indonesian; write code, commits, and identifiers in English.
 
-> Status: **Phase 0.** `apps/mobile` initialized (Expo SDK 58 default template, untouched). `apps/api` initialized (Hono 5 `nodejs` template, untouched; no DB yet). `packages/shared` and monorepo root not created. Items marked *(provisional)* await user confirmation — see `docs/adr/open-decisions.md`.
+> Status: **Phase 0.** `apps/mobile` initialized (Expo SDK 58 default template, untouched). `apps/api` initialized (Hono 5 `nodejs` template, untouched) and on hold: the MVP is local only (ADR 003). Monorepo root, CI, and `packages/shared` (money utils, base schemas) are in place. Items marked *(provisional)* await user confirmation — see `docs/adr/open-decisions.md`.
 
 These rules are **mandatory**. If a rule conflicts with a user instruction, follow the user and say which rule you are overriding.
 
@@ -103,7 +103,7 @@ Full doc map: `docs/README.md`.
 
 ## Domain non-negotiables
 1. Money = integer minor units + ISO 4217 currency. Never float math.
-2. Every user-data query is scoped by `user_id`.
+2. On the server, every user-data query is scoped by `user_id`. The MVP has no accounts, so the local database has none.
 3. Transfers = two linked rows in one DB transaction.
 4. Validate input with shared zod schemas from `packages/shared`.
 5. Done = lint + typecheck + test + build pass (whichever exist). Typecheck alone is not done.

@@ -10,7 +10,7 @@ Pouch/
 ├─ turbo.json                     (optional)
 ├─ biome.json
 ├─ tsconfig.base.json
-├─ docker-compose.yml             postgres
+├─ docker-compose.yml             postgres (with sync, not in MVP)
 ├─ .env.example                   no real secrets
 ├─ .github/workflows/ci.yml
 ├─ docs/                          all docs incl. agent guides (docs/agents/)
@@ -51,11 +51,11 @@ Pouch/
 │     ├─ src/
 │     │  ├─ app/                  Expo Router routes only (thin)
 │     │  │  ├─ _layout.tsx
-│     │  │  ├─ (auth)/            sign-in, sign-up
 │     │  │  └─ (tabs)/            top-level areas (structure TBD, open decision #8)
-│     │  ├─ features/<feature>/   components, hooks, api (query hooks)
+│     │  ├─ features/<feature>/   components, hooks, queries
 │     │  ├─ components/ui/        shared primitives
-│     │  ├─ lib/                  api client, auth storage, query client
+│     │  ├─ db/                   sqlite client, schema/, migrations/
+│     │  ├─ lib/                  shared helpers
 │     │  ├─ stores/               zustand stores
 │     │  └─ theme/
 │     ├─ __tests__/

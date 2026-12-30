@@ -2,32 +2,43 @@
 
 Draft until Phase 1 starts; finalize via ADR + migration review.
 
+The MVP stores everything in one SQLite database on the phone, with no accounts and no server (ADR 003). There is no `users` table and no `user_id`.
+
 ```
-users ─┬─< accounts ─┬─< transactions >── categories
-       ├─< categories │
-       └─< budgets >──┘ (Phase 2, per category)
+settings (one row)
+
+accounts ──< transactions >── categories
+                                  │
+                                  └─< budgets (Phase 2)
 ```
 
-## users
-`id uuid pk` · `email unique` · `name` · `timezone text default 'Asia/Jakarta'` · `default_currency char(3) default 'IDR'` · `created_at` · `updated_at`
-(Auth tables follow the chosen auth library.)
+## Column rules
+- `id`: UUID stored as `text`, created on the phone.
+- Amounts: `integer` minor units. SQLite stores 64 bits, but a JS `number` is exact only up to 2^53, so amounts and sums must reach TypeScript as `bigint` (see `money-rules.md`).
+- Timestamps: `integer`, epoch milliseconds in UTC.
+- Enums: `text` with a `check` constraint. Foreign keys must be switched on for every connection.
+- Every table has `created_at` and `updated_at`.
+
+## settings
+`id integer pk check (id = 1)` · `default_currency text default 'IDR'` · timestamps
 
 ## accounts (wallets)
-`id uuid pk` · `user_id fk` · `name` · `type enum(cash, bank, ewallet, credit, other)` · `currency char(3)` · `initial_balance bigint default 0` · `archived_at timestamptz null` · `created_at` · `updated_at`
-Index: `(user_id)`.
+`id pk` · `name` · `type enum(cash, bank, ewallet, credit, other)` · `currency` · `initial_balance integer default 0` (may be negative) · `archived_at null` · timestamps
 
 ## categories
-`id uuid pk` · `user_id fk null` (null = system default) · `name` · `kind enum(income, expense)` · `icon` · `color` · `archived_at` · timestamps
-Unique: `(user_id, kind, name)`.
+`id pk` · `name` · `kind enum(income, expense)` · `icon` · `color` · `is_default` · `archived_at null` · timestamps
+Unique: `(kind, name)`.
 
 ## transactions
-`id uuid pk` · `user_id fk` · `account_id fk` · `category_id fk null` (null for transfers) · `type enum(income, expense, transfer_out, transfer_in)` · `amount bigint check > 0` · `currency char(3)` · `occurred_at timestamptz` · `note text` · `transfer_id uuid null` · `deleted_at` · timestamps
-Indexes: `(user_id, occurred_at desc)`, `(account_id)`, `(transfer_id)`.
+`id pk` · `account_id fk` · `category_id fk null` (null for transfers) · `type enum(income, expense, transfer_out, transfer_in)` · `amount integer check > 0` · `currency` · `occurred_at` · `note` · `transfer_id null` · `deleted_at null` · timestamps
+Indexes: `(occurred_at desc)`, `(account_id)`, `(category_id, occurred_at)`, `(transfer_id)`.
 Check: transfer types ⇔ `transfer_id` not null.
 
 ## budgets (Phase 2)
-`id` · `user_id` · `category_id` · `period_month date` · `amount bigint` · `currency` · timestamps
-Unique: `(user_id, category_id, period_month)`.
+`id` · `category_id` · `period_month` · `amount` · `currency` · timestamps
+Unique: `(category_id, period_month)`.
 
 ## Later
-`recurring_rules` (Phase 2), `exchange_rates`, `shared_wallet_members` (Phase 3).
+`recurring_rules` (Phase 2) · `exchange_rates`, `shared_wallet_members` (Phase 3).
+
+With sync (Phase 3): Postgres tables on the server with `users` and a `user_id` on every row, `bigint` amounts, and `timestamptz`.
