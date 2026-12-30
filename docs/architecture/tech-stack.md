@@ -12,15 +12,18 @@
 | Concern | Choice |
 |---|---|
 | Framework | Expo (managed) + React Native, Expo Router |
-| Server state | TanStack Query |
+| Data store | expo-sqlite + Drizzle ORM, on the phone only (ADR 003) |
+| Server state | none in MVP; TanStack Query when sync is added |
 | UI state | Zustand (small, local only) |
 | Forms | react-hook-form + zod (schemas from `packages/shared`) |
 | Styling | NativeWind *(provisional; template currently uses `StyleSheet` + `src/constants/theme.ts` — open decision #9)* |
 | Charts | victory-native or react-native-gifted-charts (pick in Phase 2) |
-| Secure storage | expo-secure-store |
+| Secure storage | expo-secure-store (when accounts are added) |
 | Build/release | EAS Build / Submit (iOS builds in cloud; dev machine is Windows) |
 
 ## API — `apps/api`
+Not part of the MVP (ADR 003). The skeleton stays; the choices below apply when sync is planned.
+
 | Concern | Choice |
 |---|---|
 | Runtime | Node LTS (dev machine: 26.x) — pin via `engines` + `.nvmrc` at scaffold |
@@ -36,7 +39,7 @@
 zod schemas, DTO types, enums, money utils. Single source of truth for API contracts.
 
 ## Testing
-Vitest (api, shared) · Testcontainers Postgres (API integration) · jest-expo + RNTL (mobile) · **Maestro (mobile E2E, in MVP)**.
+Vitest (shared, local data layer; api later) · Testcontainers Postgres (API integration, later) · jest-expo + RNTL (mobile) · **Maestro (mobile E2E, in MVP)**.
 
 Maestro runs YAML flows in `apps/mobile/e2e/` against an Android device/emulator via `adb`. iOS simulator flows need macOS — out of scope on Windows; Android only for now.
 
@@ -45,7 +48,7 @@ Maestro runs YAML flows in `apps/mobile/e2e/` against an Android device/emulator
 |---|---|---|
 | Node LTS + pnpm | everything | yes |
 | Git | everything | yes |
-| Docker Desktop | local Postgres | yes |
+| Docker Desktop | local Postgres | not for the MVP |
 | JDK 17 | Maestro, local Android builds | yes |
 | Android platform-tools (`adb`) | Maestro, device debugging | yes |
 | Android phone (USB debugging) **or** emulator | running app + Maestro | one of them |
@@ -56,7 +59,7 @@ Maestro runs YAML flows in `apps/mobile/e2e/` against an Android device/emulator
 Installed on this machine (checked): Node 26.13, pnpm 12.18, Git 2.56, Docker 29.9 (Desktop must be running), OpenJDK 17.0.21 (`JAVA_HOME` set), adb 1.0.41 (winget platform-tools), Maestro 2.13.0. Android Studio: not yet — when installed, set `ANDROID_HOME` to its SDK.
 
 ## Infra
-Docker Compose (local Postgres) · GitHub Actions CI · Docker image deploy for API (Railway / Fly.io / VPS — TBD).
+GitHub Actions CI. Later, with sync: Docker Compose (local Postgres) · Docker image deploy for API (Railway / Fly.io / VPS — TBD).
 
 ## Explicitly NOT in MVP
-Redis, message queue, microservices, GraphQL, local SQLite sync. Add only with an ADR.
+Accounts, server storage, sync, Redis, message queue, microservices, GraphQL. Add only with an ADR.

@@ -2,23 +2,26 @@
 
 ## Phase 0 — Foundation
 - pnpm monorepo, Biome, tsconfig base, CI (lint/typecheck/test/build)
-- Docker Compose Postgres, API skeleton with `/health`, env validation
 - `packages/shared` with money utils + tests
 - Expo app skeleton with Expo Router tabs
 - Maestro set up with one smoke flow (app launches, home tab visible)
-- **Depends on:** open decisions #1 (framework), #5 (platform)
+- Local database spike: `expo-sqlite` + Drizzle, `bigint` precision, migrations, Android backup and restore (ADR 003)
 
-## Phase 1 — MVP
-- Auth (sign up/in/out) — **depends on** decision #2
+## Phase 1 — MVP (Android, local only)
+All data on the phone; no accounts, no server (ADR 003).
+- Local database schema and migrations
+- First-run setup: wallets, starting balances, categories
 - Wallets CRUD + derived balance
 - Categories (seeded defaults + custom)
-- Transactions CRUD, transfers, monthly list + filters
-- **Depends on:** decision #3 (currency scope), #4 (offline)
+- Transactions CRUD (expense, income), transfers, daily/weekly/monthly list + filters
+- Top spending categories per period
+- Export and import all data as one file
+- **Depends on:** decision #3 (currency scope)
 
 ## Phase 2 — Insight
-Budgets per category · monthly reports/charts · recurring transactions · CSV export
+Budgets per category · monthly reports/charts · recurring transactions · reminders · reading payment notifications (Android) · CSV export
 
 ## Phase 3 — Advanced
-Offline-first sync · multi-currency + FX · notifications · shared wallets
+Accounts + sync through `apps/api` (Postgres, auth, hosting; needs its own ADR) · multi-currency + FX · shared wallets
 
 Don't start a phase's dependent item before its dependency is resolved; say what it waits on.

@@ -1,5 +1,7 @@
 # apps/api — Agent Guide
 
+> Not part of the MVP (ADR 003). Don't add features here until sync is planned.
+
 Modular-monolith API. Read first: `docs/architecture/backend.md`, `docs/domain/money-rules.md`, `docs/domain/data-model.md`.
 
 - Layers: `*.routes.ts` (HTTP + zod) → `*.service.ts` (rules, DB transactions) → `*.repository.ts` (Drizzle).

@@ -13,7 +13,7 @@ Expo ships breaking changes every SDK release. Before touching any Expo / EAS / 
 pnpm expo install <package>   # ALWAYS use instead of `pnpm add` — resolves SDK-compatible versions
 pnpm expo install --fix       # fix incompatible versions
 pnpm start                    # dev server (scan QR with Expo Go)
-pnpm lint                     # expo lint
+pnpm -w lint                  # Biome, whole repo
 pnpm exec tsc --noEmit        # typecheck
 pnpm dlx expo-doctor          # diagnose deps/config
 ```
@@ -30,12 +30,12 @@ Run lint + typecheck before declaring a task done.
 - Prefer official Expo modules over third-party libraries; ask before adding any dependency.
 
 ## Project rules
-- Server state via TanStack Query; Zustand for UI state only.
+- Stored data lives in SQLite through `src/db`; Zustand for UI state only.
 - Forms: react-hook-form + zod schemas from `@pouch/shared`.
 - Amounts: parse/format only with `@pouch/shared` money utils. Never `parseFloat`.
-- Tokens only in expo-secure-store; clear tokens + query cache on sign-out.
+- Local migrations, balances, and transfers are **L2**. Never edit a migration that has shipped.
 - UI work follows `docs/design/` (team-wide rules). Run the `docs/design/anti-slop.md` grep checks before finishing any UI task and report hits. The design itself is undecided — don't invent palette, layout, or navigation; ask.
 - Accessibility: see `docs/design/accessibility.md`.
-- Online-first in MVP; don't build offline sync before Phase 3.
+- The MVP is local only (ADR 003): no accounts, API calls, or sync.
 - Tests: jest-expo + RNTL for features; Maestro flows in `e2e/`.
 - No agent/tool config inside `apps/mobile` (no `AGENTS.md`, `.claude/`). All agent docs live in `docs/agents/`.

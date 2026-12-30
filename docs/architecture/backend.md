@@ -1,5 +1,7 @@
 # Backend architecture (modular monolith)
 
+> Not part of the MVP: the app stores everything on the phone (ADR 003). This applies when sync is planned.
+
 ## Layers
 route (HTTP, zod validation, auth) → service (business rules, DB transactions) → repository (Drizzle queries).
 - No business logic in routes.
