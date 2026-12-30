@@ -10,8 +10,8 @@
     "dev": "pnpm --parallel --filter api --filter mobile dev",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "typecheck": "pnpm -r typecheck",
-    "test": "vitest run --passWithNoTests",
+    "typecheck": "pnpm --filter @pouch/shared build && pnpm -r typecheck",
+    "test": "vitest run",
     "build": "pnpm -r --if-present build"
   },
   "devDependencies": {

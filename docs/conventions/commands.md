@@ -10,9 +10,9 @@ pnpm --filter mobile start           # Expo dev server
 
 pnpm lint                            # Biome check (lint + format + import sorting)
 pnpm lint:fix                        # Biome check --write
-pnpm typecheck                       # tsc --noEmit across workspaces
-pnpm test                            # Vitest (passWithNoTests until tests exist)
-pnpm build                           # build workspaces that define a build script (apps/api)
+pnpm typecheck                       # build @pouch/shared then tsc --noEmit across workspaces
+pnpm test                            # Vitest across the monorepo
+pnpm build                           # build workspaces that define a build script (@pouch/shared, api)
 ```
 
 Definition of done: `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` pass.
