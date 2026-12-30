@@ -146,4 +146,39 @@ describe('explicit bigint conversions', () => {
     expect(() => bigIntToTransactionAmount(-1n)).toThrow(RangeError);
     expect(() => bigIntToTransactionAmount(PG_BIGINT_MAX + 1n)).toThrow(RangeError);
   });
+
+  it('rejects non-bigint inputs with TypeError in bigIntToMinorUnits and bigIntToTransactionAmount', () => {
+    const nonBigIntCases: ReadonlyArray<{
+      readonly value: unknown;
+      readonly expectedType: string;
+      readonly forbiddenLeak?: string;
+    }> = [
+      { value: 1500.75, expectedType: 'number', forbiddenLeak: '1500.75' },
+      { value: 1500, expectedType: 'number', forbiddenLeak: '1500' },
+      { value: Number.NaN, expectedType: 'number', forbiddenLeak: 'NaN' },
+      { value: '1500', expectedType: 'string', forbiddenLeak: '1500' },
+      { value: null, expectedType: 'null' },
+      { value: undefined, expectedType: 'undefined' },
+    ];
+
+    for (const { value, expectedType, forbiddenLeak } of nonBigIntCases) {
+      for (const fn of [
+        () => bigIntToMinorUnits(value as bigint),
+        () => bigIntToTransactionAmount(value as bigint),
+      ]) {
+        let caught: unknown;
+        try {
+          fn();
+        } catch (error) {
+          caught = error;
+        }
+        expect(caught).toBeInstanceOf(TypeError);
+        const message = (caught as Error).message;
+        expect(message).toContain(expectedType);
+        if (forbiddenLeak !== undefined) {
+          expect(message).not.toContain(forbiddenLeak);
+        }
+      }
+    }
+  });
 });

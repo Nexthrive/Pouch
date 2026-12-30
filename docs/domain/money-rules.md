@@ -5,6 +5,7 @@ Changes touching these rules are **L2** (see `docs/process/risk-levels.md`).
 ## Amounts
 - Store as integer **minor units**: SQLite `INTEGER` (Postgres `bigint` later), JSON string, TS `bigint` or validated string.
 - Never let an amount or a sum pass through a JS `number`, including inside the database driver.
+- Money functions and `bigint` converters reject any non-`bigint` amount at runtime (without rounding or coercion).
 - Always paired with ISO 4217 `currency` (e.g. `IDR` = 0 decimals, `USD` = 2).
 - Never use float math or `parseFloat` on amounts. Use `packages/shared/money`.
 - Amount is always positive; direction comes from `type` (`income` | `expense` | `transfer_out` | `transfer_in`).

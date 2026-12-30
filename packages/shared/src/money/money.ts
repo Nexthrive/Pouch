@@ -1,4 +1,5 @@
 import { CURRENCIES, type CurrencyConfig } from '../constants/currencies.js';
+import { assertBigInt } from '../internal/assert-bigint.js';
 import { PG_BIGINT_MAX } from '../schemas/money.js';
 import type { CurrencyCode } from '../types/index.js';
 import { MoneyError } from './errors.js';
@@ -47,7 +48,12 @@ function assertSameCurrency(a: Money, b: Money): void {
   }
 }
 
+function assertMoneyBigInt(value: unknown): asserts value is bigint {
+  assertBigInt(value, (message) => new MoneyError(message));
+}
+
 export function createMoney(amount: bigint, currency: CurrencyCode): Money {
+  assertMoneyBigInt(amount);
   getCurrencyConfig(currency);
   return { amount, currency };
 }
@@ -119,6 +125,7 @@ export function parseMoney(input: string, currency: CurrencyCode): Money {
  * so precision and output are identical across Node and Hermes.
  */
 export function formatMoney(value: Money, options?: FormatMoneyOptions): string {
+  assertMoneyBigInt(value.amount);
   const config = getCurrencyConfig(value.currency);
   const includeSymbol = options?.includeSymbol ?? true;
 
@@ -147,18 +154,24 @@ export function formatMoney(value: Money, options?: FormatMoneyOptions): string 
 }
 
 export function addMoney(a: Money, b: Money): Money {
+  assertMoneyBigInt(a.amount);
+  assertMoneyBigInt(b.amount);
   getCurrencyConfig(a.currency);
   assertSameCurrency(a, b);
   return { amount: a.amount + b.amount, currency: a.currency };
 }
 
 export function subtractMoney(a: Money, b: Money): Money {
+  assertMoneyBigInt(a.amount);
+  assertMoneyBigInt(b.amount);
   getCurrencyConfig(a.currency);
   assertSameCurrency(a, b);
   return { amount: a.amount - b.amount, currency: a.currency };
 }
 
 export function compareMoney(a: Money, b: Money): -1 | 0 | 1 {
+  assertMoneyBigInt(a.amount);
+  assertMoneyBigInt(b.amount);
   getCurrencyConfig(a.currency);
   assertSameCurrency(a, b);
   if (a.amount < b.amount) {

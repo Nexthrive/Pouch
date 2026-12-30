@@ -254,3 +254,63 @@ describe('money arithmetic and comparison', () => {
     expect(() => compareMoney(idr, usd)).toThrow(MoneyError);
   });
 });
+
+describe('runtime bigint enforcement for money functions', () => {
+  const nonBigIntCases: ReadonlyArray<{
+    readonly label: string;
+    readonly value: unknown;
+    readonly expectedType: string;
+    readonly forbiddenLeak?: string;
+  }> = [
+    { label: 'float number', value: 1500.75, expectedType: 'number', forbiddenLeak: '1500.75' },
+    { label: 'integer number', value: 1500, expectedType: 'number', forbiddenLeak: '1500' },
+    { label: 'NaN', value: Number.NaN, expectedType: 'number', forbiddenLeak: 'NaN' },
+    { label: 'numeric string', value: '1500', expectedType: 'string', forbiddenLeak: '1500' },
+    { label: 'null', value: null, expectedType: 'null' },
+    { label: 'undefined', value: undefined, expectedType: 'undefined' },
+  ];
+
+  function expectMoneyErrorWithType(
+    fn: () => unknown,
+    expectedType: string,
+    forbiddenLeak?: string,
+  ): void {
+    let caught: unknown;
+    try {
+      fn();
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(MoneyError);
+    const message = (caught as Error).message;
+    expect(message).toContain(expectedType);
+    if (forbiddenLeak !== undefined) {
+      expect(message).not.toContain(forbiddenLeak);
+    }
+  }
+
+  it('rejects non-bigint amounts in createMoney, formatMoney, addMoney, subtractMoney, and compareMoney', () => {
+    const valid = createMoney(1000n, 'IDR');
+
+    for (const { value, expectedType, forbiddenLeak } of nonBigIntCases) {
+      const badMoney = { amount: value as bigint, currency: 'IDR' as const };
+
+      expectMoneyErrorWithType(
+        () => createMoney(value as bigint, 'IDR'),
+        expectedType,
+        forbiddenLeak,
+      );
+      expectMoneyErrorWithType(() => formatMoney(badMoney), expectedType, forbiddenLeak);
+
+      // First operand invalid
+      expectMoneyErrorWithType(() => addMoney(badMoney, valid), expectedType, forbiddenLeak);
+      expectMoneyErrorWithType(() => subtractMoney(badMoney, valid), expectedType, forbiddenLeak);
+      expectMoneyErrorWithType(() => compareMoney(badMoney, valid), expectedType, forbiddenLeak);
+
+      // Second operand invalid only
+      expectMoneyErrorWithType(() => addMoney(valid, badMoney), expectedType, forbiddenLeak);
+      expectMoneyErrorWithType(() => subtractMoney(valid, badMoney), expectedType, forbiddenLeak);
+      expectMoneyErrorWithType(() => compareMoney(valid, badMoney), expectedType, forbiddenLeak);
+    }
+  });
+});
