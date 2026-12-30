@@ -1,0 +1,10 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  esbuild: true
+
+overrides:
+  # Keep aligned with react-native version in apps/mobile
+  "@react-native/metro-config": 0.88.1

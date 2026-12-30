@@ -1,19 +1,20 @@
 # Commands
 
-> Placeholder — update once Phase 0 scaffold defines real scripts. Do not claim a command works until it has been run.
+Run from the repository root.
 
-```powershell
-pnpm install
-docker compose up -d                 # local Postgres
-pnpm --filter api db:generate        # drizzle-kit generate
-pnpm --filter api db:migrate
-pnpm dev                             # api + mobile
+```bash
+pnpm install --frozen-lockfile       # install workspace dependencies
+pnpm dev                             # run api + mobile in parallel
+pnpm --filter api dev                # Hono dev server (tsx watch)
 pnpm --filter mobile start           # Expo dev server
 
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
+pnpm lint                            # Biome check (lint + format + import sorting)
+pnpm lint:fix                        # Biome check --write
+pnpm typecheck                       # tsc --noEmit across workspaces
+pnpm test                            # Vitest (passWithNoTests until tests exist)
+pnpm build                           # build workspaces that define a build script (apps/api)
 ```
 
-Definition of done: `lint` + `typecheck` + `test` + `build` pass.
+Definition of done: `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` pass.
+
+> DB commands (`docker compose`, `drizzle-kit`) will be added here once Phase 0 Postgres/Drizzle setup lands and is verified.
