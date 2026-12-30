@@ -1,0 +1,2 @@
+# Keep LF on every OS so Biome gives the same result on Windows, Linux, and CI.
+* text=auto eol=lf
