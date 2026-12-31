@@ -7,11 +7,12 @@
     "pnpm": ">=12"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter api --filter mobile dev",
+    "prepare": "pnpm --filter @pouch/shared build",
+    "dev": "pnpm --filter @pouch/shared build && pnpm --parallel --filter api --filter mobile dev",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "typecheck": "pnpm --filter @pouch/shared build && pnpm -r typecheck",
-    "test": "vitest run",
+    "test": "pnpm --filter @pouch/shared build && vitest run",
     "build": "pnpm -r --if-present build"
   },
   "devDependencies": {

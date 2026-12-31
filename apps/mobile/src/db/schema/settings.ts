@@ -1,5 +1,10 @@
+import { CURRENCY_CODES } from '@pouch/shared';
 import { sql } from 'drizzle-orm';
 import { check, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+import { sqlStringList } from './sql-helpers';
+
+const currencyListSql = sql.raw(sqlStringList(CURRENCY_CODES));
 
 export const settings = sqliteTable(
   'settings',
@@ -11,7 +16,7 @@ export const settings = sqliteTable(
   },
   (table) => [
     check('settings_single_row', sql`${table.id} = 1`),
-    check('settings_default_currency_check', sql`${table.defaultCurrency} IN ('IDR', 'USD')`),
+    check('settings_default_currency_check', sql`${table.defaultCurrency} IN (${currencyListSql})`),
   ],
 );
 

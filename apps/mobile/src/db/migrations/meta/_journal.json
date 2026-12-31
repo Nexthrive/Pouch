@@ -8,6 +8,13 @@
       "when": 1798731658972,
       "tag": "0000_init_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798732208489,
+      "tag": "0001_add_accounts_table",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,10 @@ import {
   minorUnitsToBigInt,
   PG_BIGINT_MAX,
   PG_BIGINT_MIN,
+  SQLITE_SAFE_MAX_AMOUNT,
+  SQLITE_SAFE_MIN_AMOUNT,
+  sqliteMinorUnitsSchema,
+  sqliteTransactionAmountSchema,
   transactionAmountSchema,
   transactionAmountToBigInt,
   transactionTypeSchema,
@@ -115,6 +119,34 @@ describe('transactionAmountSchema', () => {
         false,
       );
     }
+  });
+});
+
+describe('sqliteMinorUnitsSchema & sqliteTransactionAmountSchema', () => {
+  it('enforces SQLite JS safe integer bounds', () => {
+    expect(sqliteMinorUnitsSchema.parse('0')).toBe('0');
+    expect(sqliteMinorUnitsSchema.parse(SQLITE_SAFE_MAX_AMOUNT.toString())).toBe(
+      SQLITE_SAFE_MAX_AMOUNT.toString(),
+    );
+    expect(sqliteMinorUnitsSchema.parse(SQLITE_SAFE_MIN_AMOUNT.toString())).toBe(
+      SQLITE_SAFE_MIN_AMOUNT.toString(),
+    );
+    expect(sqliteMinorUnitsSchema.safeParse((SQLITE_SAFE_MAX_AMOUNT + 1n).toString()).success).toBe(
+      false,
+    );
+    expect(sqliteMinorUnitsSchema.safeParse((SQLITE_SAFE_MIN_AMOUNT - 1n).toString()).success).toBe(
+      false,
+    );
+
+    expect(sqliteTransactionAmountSchema.parse('1')).toBe('1');
+    expect(sqliteTransactionAmountSchema.parse(SQLITE_SAFE_MAX_AMOUNT.toString())).toBe(
+      SQLITE_SAFE_MAX_AMOUNT.toString(),
+    );
+    expect(sqliteTransactionAmountSchema.safeParse('0').success).toBe(false);
+    expect(sqliteTransactionAmountSchema.safeParse('-1').success).toBe(false);
+    expect(
+      sqliteTransactionAmountSchema.safeParse((SQLITE_SAFE_MAX_AMOUNT + 1n).toString()).success,
+    ).toBe(false);
   });
 });
 
