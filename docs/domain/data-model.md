@@ -31,9 +31,17 @@ Unique: `(kind, name)` across all rows including archived categories (`Lainnya` 
 Seed: performed in app code inside one transaction on first startup when `settings` (`id = 1`) does not yet exist (inserts `settings` with `IDR` and the 15 default categories with `color = null`, `is_default = 1`). Subsequent launches do not re-seed, preserving user renames and archives.
 
 ## transactions
-`id pk` · `account_id fk` · `category_id fk null` (null for transfers) · `type enum(income, expense, transfer_out, transfer_in)` · `amount integer check > 0` · `currency` · `occurred_at` · `note` · `transfer_id null` · `deleted_at null` · timestamps
-Indexes: `(occurred_at desc)`, `(account_id)`, `(category_id, occurred_at)`, `(transfer_id)`.
-Check: transfer types ⇔ `transfer_id` not null.
+`id pk` · `account_id not null` · `category_id null` (required for `income`/`expense`; `null` for transfers — users who do not pick a category use `Lainnya`) · `type enum(income, expense, transfer_out, transfer_in)` · `amount integer` (no default; `typeof = 'integer'`, `1..SQLITE_SAFE_MAX_AMOUNT`) · `currency` · `occurred_at` (`typeof = 'integer'`, epoch ms UTC) · `note null` (when non-null: trimmed text, 1–500 chars) · `transfer_id null` · `deleted_at null` · timestamps
+Composite foreign keys (no cascade, preventing deletion or currency/kind change while referenced):
+- `(account_id, currency)` → `accounts(id, currency)` (backed by unique index on `accounts(id, currency)`).
+- `(category_id, type)` → `categories(id, kind)` (backed by unique index on `categories(id, kind)`; skipped when `category_id IS NULL` for transfers).
+Indexes: `(occurred_at desc)`, `(account_id)`, `(category_id, occurred_at)`, unique `(transfer_id, type)` (at most one `transfer_out` and one `transfer_in` per transfer).
+Checks: `transfer_out`/`transfer_in` ⇔ `transfer_id IS NOT NULL AND category_id IS NULL`; `income`/`expense` ⇔ `transfer_id IS NULL AND category_id IS NOT NULL`.
+Invariants NOT enforced by the database (must be enforced by write functions inside a single DB transaction):
+- Every transfer always creates both rows (`transfer_out` and `transfer_in`) together.
+- Both rows of a transfer have the same `amount` and `currency`.
+- Source and destination accounts of a transfer are different.
+- Editing or soft-deleting a transfer always updates both rows atomically.
 
 ## budgets (Phase 2)
 `id` · `category_id` · `period_month` · `amount` · `currency` · timestamps

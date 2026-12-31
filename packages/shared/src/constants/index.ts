@@ -12,4 +12,9 @@ export {
   type DefaultCategoryDefinition,
 } from './categories.js';
 export { CURRENCIES, CURRENCY_CODES, type CurrencyConfig } from './currencies.js';
-export { TRANSACTION_TYPES } from './transactions.js';
+export {
+  STANDARD_TRANSACTION_TYPES,
+  TRANSACTION_NOTE_MAX_LENGTH,
+  TRANSACTION_NOTE_MIN_LENGTH,
+  TRANSACTION_TYPES,
+} from './transactions.js';
