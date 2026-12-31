@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!apps/mobile/assets"]
+    "includes": ["**", "!apps/mobile/assets", "!apps/mobile/src/db/migrations"]
   },
   "formatter": {
     "enabled": true,

@@ -4,7 +4,7 @@ Changes touching these rules are **L2** (see `docs/process/risk-levels.md`).
 
 ## Amounts
 - Store as integer **minor units**: SQLite `INTEGER` (Postgres `bigint` later), JSON string, TS `bigint` or validated string.
-- Never let an amount or a sum pass through a JS `number`, including inside the database driver.
+- In TypeScript, amounts and sums are always `bigint`. Because `expo-sqlite` returns SQLite `INTEGER` values as JS `number`, the DB column and `SUM` boundary enforces JS safe integer bounds (`[Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER]`, ±(2^53 − 1)) on every read and write and converts immediately to/from `bigint` without rounding.
 - Money functions and `bigint` converters reject any non-`bigint` amount at runtime (without rounding or coercion).
 - Always paired with ISO 4217 `currency` (e.g. `IDR` = 0 decimals, `USD` = 2).
 - Never use float math or `parseFloat` on amounts. Use `packages/shared/money`.
