@@ -14,3 +14,4 @@ export {
 } from './migrate';
 export { ensureForeignKeysEnabled, type ForeignKeysDriver } from './pragma';
 export * from './schema';
+export { seedInitialData } from './seed';

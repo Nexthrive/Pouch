@@ -4,6 +4,13 @@ export {
   createAccountSchema,
   updateAccountSchema,
 } from './account.js';
+export {
+  categoryIconSchema,
+  categoryKindSchema,
+  categoryNameSchema,
+  createCategorySchema,
+  updateCategorySchema,
+} from './category.js';
 export { currencyCodeSchema } from './currency.js';
 export {
   bigIntToMinorUnits,

@@ -7,6 +7,7 @@ import { runMigrations } from './migrate';
 import migrations from './migrations/migrations';
 import { ensureForeignKeysEnabled } from './pragma';
 import * as schema from './schema';
+import { seedInitialData } from './seed';
 
 export const DATABASE_NAME = 'pouch.db';
 
@@ -48,6 +49,7 @@ export function initializeDatabase(): AppDatabase {
   const { sqlite, db } = openConnection();
   try {
     runMigrations(db, migrations);
+    seedInitialData(db);
   } catch (error) {
     sqlite.closeSync();
     throw error;

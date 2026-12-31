@@ -26,8 +26,9 @@ accounts ──< transactions >── categories
 `id pk` · `name` (trimmed, 1–50 chars) · `type enum(cash, bank, ewallet, credit, other)` · `currency` (immutable after creation) · `initial_balance integer default 0` (may be negative, checked as integer within JS safe integer bounds) · `archived_at null` · timestamps
 
 ## categories
-`id pk` · `name` · `kind enum(income, expense)` · `icon` · `color` · `is_default` · `archived_at null` · timestamps
-Unique: `(kind, name)`.
+`id pk` · `name` (stored trimmed, `name = trim(name)`, 1–50 chars) · `kind enum(income, expense)` (immutable after creation) · `icon` (semantic key validated in Zod, non-empty in DB) · `color` (nullable; `null` = neutral default until palette is decided) · `is_default integer check IN (0, 1)` (set by app only) · `archived_at null` · timestamps
+Unique: `(kind, name)` across all rows including archived categories (`Lainnya` may exist in both `income` and `expense`).
+Seed: performed in app code inside one transaction on first startup when `settings` (`id = 1`) does not yet exist (inserts `settings` with `IDR` and the 15 default categories with `color = null`, `is_default = 1`). Subsequent launches do not re-seed, preserving user renames and archives.
 
 ## transactions
 `id pk` · `account_id fk` · `category_id fk null` (null for transfers) · `type enum(income, expense, transfer_out, transfer_in)` · `amount integer check > 0` · `currency` · `occurred_at` · `note` · `transfer_id null` · `deleted_at null` · timestamps

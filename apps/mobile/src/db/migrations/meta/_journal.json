@@ -15,6 +15,13 @@
       "when": 1798732208489,
       "tag": "0001_add_accounts_table",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798732807831,
+      "tag": "0002_add_categories_table",
+      "breakpoints": true
     }
   ]
 }
