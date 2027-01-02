@@ -14,7 +14,7 @@ accounts ──< transactions >── categories
 
 ## Column rules
 - `id`: UUID stored as `text`, created on the phone.
-- Amounts: `integer` minor units. SQLite stores 64 bits, but a JS `number` is exact only up to 2^53, so amounts and sums must reach TypeScript as `bigint` (see `money-rules.md`).
+- Amounts: `integer` minor units. SQLite stores 64 bits, but `expo-sqlite` returns `INTEGER` values as JS `number` (exact only within ±(2^53 − 1), `Number.MAX_SAFE_INTEGER`). Every DB read, write, and `SUM` validates safe integer bounds and converts immediately to/from TypeScript `bigint` without rounding (see `money-rules.md`).
 - Timestamps: `integer`, epoch milliseconds in UTC.
 - Enums: `text` with a `check` constraint. Foreign keys must be switched on for every connection.
 - Every table has `created_at` and `updated_at`.
