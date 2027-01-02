@@ -1,21 +1,11 @@
 import type { MigrationBundle, MigrationJournalEntry } from '../../src/db/migrate';
 import journal from '../../src/db/migrations/meta/_journal.json';
 
-type RawGlobImportMeta = ImportMeta & {
-  glob<T>(
-    pattern: string,
-    options: { query: '?raw'; import: 'default'; eager: true },
-  ): Record<string, T>;
-};
-
-const rawSqlModules = (import.meta as RawGlobImportMeta).glob<string>(
-  '../../src/db/migrations/*.sql',
-  {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-  },
-);
+const rawSqlModules = import.meta.glob<string>('../../src/db/migrations/*.sql', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
 
 function sqlForEntry(entry: MigrationJournalEntry): string {
   const expectedSuffix = `/${entry.tag}.sql`;

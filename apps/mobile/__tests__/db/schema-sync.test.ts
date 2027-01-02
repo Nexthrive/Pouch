@@ -35,7 +35,7 @@ function getExportedTables(): SQLiteTable[] {
 }
 
 describe('TypeScript schema and SQL migrations stay in sync', () => {
-  it('matches tables, columns, types, defaults, CHECK expressions, foreign keys, and indexes', () => {
+  it('matches tables, columns, types, defaults, CHECK expressions & count, unique constraints, foreign keys, and indexes', () => {
     const { sqlite, db } = createTestDb();
     try {
       runMigrations(db, loadRealMigrations());
@@ -86,8 +86,13 @@ describe('TypeScript schema and SQL migrations stay in sync', () => {
           `columns mismatch for table ${config.name}`,
         ).toEqual(expectedCols);
 
-        // 2. CHECK constraints: both name AND rendered SQL body
+        // 2. CHECK constraints: exact count (catches extra/removed CHECKs) AND rendered SQL body
         const tableSql = sqlByTable.get(config.name) ?? '';
+        const dbCheckCount = (tableSql.match(/CONSTRAINT "[^"]+" CHECK\(/g) ?? []).length;
+        expect(dbCheckCount, `CHECK constraint count mismatch on ${config.name}`).toBe(
+          config.checks.length,
+        );
+
         for (const checkConstraint of config.checks) {
           const query = dialect.sqlToQuery(checkConstraint.value);
           expect(
@@ -138,38 +143,52 @@ describe('TypeScript schema and SQL migrations stay in sync', () => {
           expectedFks,
         );
 
-        // 4. Explicit indexes (excluding SQLite autoindexes)
-        const dbIndexList = (
+        // 4. Indexes + unique constraints (explicit indexes, column `.unique()`, table `unique()`)
+        const dbAllIndexes = (
           sqlite.prepare(`PRAGMA index_list("${config.name}")`).all() as Array<{
             name: string;
             unique: number;
             origin: string;
           }>
-        ).filter((idx) => idx.origin === 'c');
+        ).filter((idx) => idx.origin === 'c' || idx.origin === 'u');
 
-        const normalizedDbIndexes = dbIndexList
+        const dbIndexEntries = dbAllIndexes
           .map((idx) => {
             const cols = sqlite.prepare(`PRAGMA index_info("${idx.name}")`).all() as Array<{
               name: string;
             }>;
             return {
-              name: idx.name,
               unique: idx.unique === 1,
               columns: cols.map((c) => c.name),
             };
           })
-          .sort((a, b) => a.name.localeCompare(b.name));
+          .sort((a, b) =>
+            `${a.unique}:${a.columns.join(',')}`.localeCompare(
+              `${b.unique}:${b.columns.join(',')}`,
+            ),
+          );
 
-        const expectedIndexes = config.indexes
-          .map((idx) => ({
-            name: idx.config.name,
+        const expectedIndexEntries = [
+          ...config.indexes.map((idx) => ({
             unique: idx.config.unique,
             columns: idx.config.columns.map((col) => ('name' in col ? col.name : '')),
-          }))
-          .sort((a, b) => a.name.localeCompare(b.name));
+          })),
+          ...config.columns
+            .filter((col) => col.isUnique)
+            .map((col) => ({
+              unique: true,
+              columns: [col.name],
+            })),
+          ...config.uniqueConstraints.map((uc) => ({
+            unique: true,
+            columns: uc.columns.map((col) => col.name),
+          })),
+        ].sort((a, b) =>
+          `${a.unique}:${a.columns.join(',')}`.localeCompare(`${b.unique}:${b.columns.join(',')}`),
+        );
 
-        expect(normalizedDbIndexes, `indexes mismatch for table ${config.name}`).toEqual(
-          expectedIndexes,
+        expect(dbIndexEntries, `indexes/uniques mismatch for table ${config.name}`).toEqual(
+          expectedIndexEntries,
         );
       }
     } finally {
