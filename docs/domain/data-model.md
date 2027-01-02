@@ -23,7 +23,7 @@ accounts ──< transactions >── categories
 `id integer pk check (id = 1)` · `default_currency text default 'IDR'` · timestamps
 
 ## accounts (wallets)
-`id pk` · `name` · `type enum(cash, bank, ewallet, credit, other)` · `currency` · `initial_balance integer default 0` (may be negative) · `archived_at null` · timestamps
+`id pk` · `name` (trimmed, 1–50 chars) · `type enum(cash, bank, ewallet, credit, other)` · `currency` (immutable after creation) · `initial_balance integer default 0` (may be negative, checked as integer within JS safe integer bounds) · `archived_at null` · timestamps
 
 ## categories
 `id pk` · `name` · `kind enum(income, expense)` · `icon` · `color` · `is_default` · `archived_at null` · timestamps

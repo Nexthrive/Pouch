@@ -1,18 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { type MigrationBundle, runMigrations } from '../../src/db/migrate';
-import m0000 from '../../src/db/migrations/0000_init_settings.sql?raw';
-import journal from '../../src/db/migrations/meta/_journal.json';
+import { runMigrations } from '../../src/db/migrate';
 import { settings } from '../../src/db/schema';
+import { appendTestMigrations, loadRealMigrations } from './migration-helpers';
 import { createTestDb } from './test-db';
 
-const realMigrations: MigrationBundle = {
-  journal,
-  migrations: {
-    m0000,
-  },
-};
+const realMigrations = loadRealMigrations();
 
 describe('SQLite migrations', () => {
   it('migrates an empty database and enforces single-row settings constraints', () => {
@@ -34,7 +28,6 @@ describe('SQLite migrations', () => {
         },
       ]);
 
-      // Reject second row (CHECK id = 1)
       expect(() =>
         db
           .insert(settings)
@@ -42,7 +35,6 @@ describe('SQLite migrations', () => {
           .run(),
       ).toThrow();
 
-      // Reject unsupported currency (CHECK default_currency IN ('IDR', 'USD'))
       expect(() =>
         db.update(settings).set({ defaultCurrency: 'EUR' }).where(eq(settings.id, 1)).run(),
       ).toThrow();
@@ -73,7 +65,7 @@ describe('SQLite migrations', () => {
       const appliedCount = sqlite
         .prepare('SELECT COUNT(*) as count FROM __drizzle_migrations')
         .get() as { count: number };
-      expect(appliedCount.count).toBe(1);
+      expect(appliedCount.count).toBe(realMigrations.journal.entries.length);
     } finally {
       sqlite.close();
     }
@@ -92,25 +84,12 @@ describe('SQLite migrations', () => {
         })
         .run();
 
-      const lastWhen = journal.entries[journal.entries.length - 1]?.when ?? 0;
-      const upgradedBundle: MigrationBundle = {
-        journal: {
-          entries: [
-            ...journal.entries,
-            {
-              idx: 1,
-              version: '6',
-              when: lastWhen + 1000,
-              tag: '0001_test_upgrade',
-              breakpoints: true,
-            },
-          ],
+      const upgradedBundle = appendTestMigrations(realMigrations, [
+        {
+          tagSuffix: 'test_upgrade',
+          sql: 'ALTER TABLE `settings` ADD COLUMN `notes` text;',
         },
-        migrations: {
-          m0000,
-          m0001: 'ALTER TABLE `settings` ADD COLUMN `notes` text;',
-        },
-      };
+      ]);
 
       runMigrations(db, upgradedBundle);
 
@@ -138,28 +117,15 @@ describe('SQLite migrations', () => {
         })
         .run();
 
-      const lastWhen = journal.entries[journal.entries.length - 1]?.when ?? 0;
       const schemaBefore = sqlite
         .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name")
         .all();
       const dataBefore = db.select().from(settings).all();
 
-      const brokenUpgrade: MigrationBundle = {
-        journal: {
-          entries: [
-            ...journal.entries,
-            {
-              idx: 1,
-              version: '6',
-              when: lastWhen + 1000,
-              tag: '0001_broken_upgrade',
-              breakpoints: true,
-            },
-          ],
-        },
-        migrations: {
-          m0000,
-          m0001: [
+      const brokenUpgrade = appendTestMigrations(realMigrations, [
+        {
+          tagSuffix: 'broken_upgrade',
+          sql: [
             'CREATE TABLE `temp_partial` (`id` text PRIMARY KEY NOT NULL);',
             '--> statement-breakpoint',
             "UPDATE `settings` SET `default_currency` = 'USD' WHERE `id` = 1;",
@@ -167,7 +133,7 @@ describe('SQLite migrations', () => {
             'THIS IS INVALID SQL SYNTAX;',
           ].join('\n'),
         },
-      };
+      ]);
 
       expect(() => runMigrations(db, brokenUpgrade)).toThrow();
 
@@ -179,18 +145,16 @@ describe('SQLite migrations', () => {
       expect(schemaAfterFailure).toEqual(schemaBefore);
       expect(dataAfterFailure).toEqual(dataBefore);
 
-      // Now fix the migration SQL and re-run
-      const fixedUpgrade: MigrationBundle = {
-        ...brokenUpgrade,
-        migrations: {
-          m0000,
-          m0001: [
+      const fixedUpgrade = appendTestMigrations(realMigrations, [
+        {
+          tagSuffix: 'broken_upgrade',
+          sql: [
             'CREATE TABLE `temp_partial` (`id` text PRIMARY KEY NOT NULL);',
             '--> statement-breakpoint',
             "UPDATE `settings` SET `default_currency` = 'USD' WHERE `id` = 1;",
           ].join('\n'),
         },
-      };
+      ]);
 
       runMigrations(db, fixedUpgrade);
 
@@ -208,23 +172,10 @@ describe('SQLite migrations', () => {
   it('rebuilds a parent table without failing or deleting child rows (regular FK and ON DELETE CASCADE)', () => {
     const { sqlite, db } = createTestDb();
     try {
-      const lastWhen = journal.entries[journal.entries.length - 1]?.when ?? 0;
-      const v1: MigrationBundle = {
-        journal: {
-          entries: [
-            ...journal.entries,
-            {
-              idx: 1,
-              version: '6',
-              when: lastWhen + 1000,
-              tag: '0001_parent_children',
-              breakpoints: true,
-            },
-          ],
-        },
-        migrations: {
-          m0000,
-          m0001: [
+      const v1 = appendTestMigrations(realMigrations, [
+        {
+          tagSuffix: 'parent_children',
+          sql: [
             'CREATE TABLE `parents` (`id` text PRIMARY KEY NOT NULL, `name` text NOT NULL);',
             '--> statement-breakpoint',
             'CREATE TABLE `children_restrict` (`id` text PRIMARY KEY NOT NULL, `parent_id` text NOT NULL REFERENCES `parents`(`id`));',
@@ -232,7 +183,7 @@ describe('SQLite migrations', () => {
             'CREATE TABLE `children_cascade` (`id` text PRIMARY KEY NOT NULL, `parent_id` text NOT NULL REFERENCES `parents`(`id`) ON DELETE CASCADE);',
           ].join('\n'),
         },
-      };
+      ]);
 
       runMigrations(db, v1);
       sqlite.prepare('INSERT INTO parents (id, name) VALUES (?, ?)').run('p1', 'Main');
@@ -241,23 +192,10 @@ describe('SQLite migrations', () => {
         .run('cr1', 'p1');
       sqlite.prepare('INSERT INTO children_cascade (id, parent_id) VALUES (?, ?)').run('cc1', 'p1');
 
-      // Drizzle-kit style table rebuild (create temp, copy, drop old, rename)
-      const v2: MigrationBundle = {
-        journal: {
-          entries: [
-            ...v1.journal.entries,
-            {
-              idx: 2,
-              version: '6',
-              when: lastWhen + 2000,
-              tag: '0002_rebuild_parents',
-              breakpoints: true,
-            },
-          ],
-        },
-        migrations: {
-          ...v1.migrations,
-          m0002: [
+      const v2 = appendTestMigrations(v1, [
+        {
+          tagSuffix: 'rebuild_parents',
+          sql: [
             'PRAGMA foreign_keys=OFF;',
             '--> statement-breakpoint',
             'CREATE TABLE `__new_parents` (`id` text PRIMARY KEY NOT NULL, `name` text NOT NULL, `note` text DEFAULT "" NOT NULL);',
@@ -271,18 +209,16 @@ describe('SQLite migrations', () => {
             'PRAGMA foreign_keys=ON;',
           ].join('\n'),
         },
-      };
+      ]);
 
       runMigrations(db, v2);
 
-      // Both regular FK and ON DELETE CASCADE child rows must remain intact
       expect(sqlite.prepare('SELECT id, parent_id FROM children_restrict').all()).toEqual([
         { id: 'cr1', parent_id: 'p1' },
       ]);
       expect(sqlite.prepare('SELECT id, parent_id FROM children_cascade').all()).toEqual([
         { id: 'cc1', parent_id: 'p1' },
       ]);
-      // Foreign keys must be back ON after successful migration
       expect(sqlite.pragma('foreign_keys', { simple: true })).toBe(1);
     } finally {
       sqlite.close();
@@ -292,57 +228,30 @@ describe('SQLite migrations', () => {
   it('rolls back a migration that leaves broken foreign keys and keeps foreign_keys=1', () => {
     const { sqlite, db } = createTestDb();
     try {
-      const lastWhen = journal.entries[journal.entries.length - 1]?.when ?? 0;
-      const v1: MigrationBundle = {
-        journal: {
-          entries: [
-            ...journal.entries,
-            {
-              idx: 1,
-              version: '6',
-              when: lastWhen + 1000,
-              tag: '0001_parent_child',
-              breakpoints: true,
-            },
-          ],
-        },
-        migrations: {
-          m0000,
-          m0001: [
+      const v1 = appendTestMigrations(realMigrations, [
+        {
+          tagSuffix: 'parent_child',
+          sql: [
             'CREATE TABLE `parents` (`id` text PRIMARY KEY NOT NULL);',
             '--> statement-breakpoint',
             'CREATE TABLE `children` (`id` text PRIMARY KEY NOT NULL, `parent_id` text NOT NULL REFERENCES `parents`(`id`));',
           ].join('\n'),
         },
-      };
+      ]);
 
       runMigrations(db, v1);
       sqlite.prepare('INSERT INTO parents (id) VALUES (?)').run('p1');
       sqlite.prepare('INSERT INTO children (id, parent_id) VALUES (?, ?)').run('c1', 'p1');
 
-      // Migration deletes parent while FK is off, leaving orphan child
-      const brokenFkUpgrade: MigrationBundle = {
-        journal: {
-          entries: [
-            ...v1.journal.entries,
-            {
-              idx: 2,
-              version: '6',
-              when: lastWhen + 2000,
-              tag: '0002_orphan_child',
-              breakpoints: true,
-            },
-          ],
+      const brokenFkUpgrade = appendTestMigrations(v1, [
+        {
+          tagSuffix: 'orphan_child',
+          sql: "DELETE FROM `parents` WHERE `id` = 'p1';",
         },
-        migrations: {
-          ...v1.migrations,
-          m0002: "DELETE FROM `parents` WHERE `id` = 'p1';",
-        },
-      };
+      ]);
 
       expect(() => runMigrations(db, brokenFkUpgrade)).toThrow(/foreign key/i);
 
-      // Rolled back: parent still exists and foreign_keys is still 1
       expect(sqlite.prepare('SELECT id FROM parents').all()).toEqual([{ id: 'p1' }]);
       expect(sqlite.pragma('foreign_keys', { simple: true })).toBe(1);
     } finally {
@@ -353,47 +262,23 @@ describe('SQLite migrations', () => {
   it('runs a newly merged migration even when its timestamp is older than the last applied migration', () => {
     const { sqlite, db } = createTestDb();
     try {
-      const lastWhen = journal.entries[journal.entries.length - 1]?.when ?? 0;
-      const v1: MigrationBundle = {
-        journal: {
-          entries: [
-            ...journal.entries,
-            {
-              idx: 1,
-              version: '6',
-              when: lastWhen + 5000,
-              tag: '0001_newer_branch',
-              breakpoints: true,
-            },
-          ],
+      const v1 = appendTestMigrations(realMigrations, [
+        {
+          tagSuffix: 'newer_branch',
+          sql: 'CREATE TABLE `branch_a` (`id` text PRIMARY KEY NOT NULL);',
+          whenOffset: 5000,
         },
-        migrations: {
-          m0000,
-          m0001: 'CREATE TABLE `branch_a` (`id` text PRIMARY KEY NOT NULL);',
-        },
-      };
+      ]);
 
       runMigrations(db, v1);
 
-      // Another branch's migration with an OLDER `when` timestamp arrives later
-      const v2: MigrationBundle = {
-        journal: {
-          entries: [
-            ...v1.journal.entries,
-            {
-              idx: 2,
-              version: '6',
-              when: lastWhen + 1000,
-              tag: '0002_older_branch',
-              breakpoints: true,
-            },
-          ],
+      const v2 = appendTestMigrations(v1, [
+        {
+          tagSuffix: 'older_branch',
+          sql: 'CREATE TABLE `branch_b` (`id` text PRIMARY KEY NOT NULL);',
+          whenOffset: -4000,
         },
-        migrations: {
-          ...v1.migrations,
-          m0002: 'CREATE TABLE `branch_b` (`id` text PRIMARY KEY NOT NULL);',
-        },
-      };
+      ]);
 
       runMigrations(db, v2);
 
@@ -419,7 +304,6 @@ describe('SQLite migrations', () => {
         })
         .run();
 
-      // Simulate a newer app version having applied a migration unknown to this app
       sqlite
         .prepare('INSERT INTO __drizzle_migrations ("hash", "created_at") VALUES (?, ?)')
         .run('0099_future_migration', 9999999999999);

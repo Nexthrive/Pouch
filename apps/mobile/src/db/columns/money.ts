@@ -1,11 +1,7 @@
+import { SQLITE_SAFE_MAX_AMOUNT, SQLITE_SAFE_MIN_AMOUNT } from '@pouch/shared';
 import { customType } from 'drizzle-orm/sqlite-core';
 
-/**
- * expo-sqlite returns SQLite INTEGER values as JS `number`, which is exact only
- * within [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER] (±(2^53 - 1)).
- */
-export const SQLITE_SAFE_MIN_AMOUNT = BigInt(Number.MIN_SAFE_INTEGER);
-export const SQLITE_SAFE_MAX_AMOUNT = BigInt(Number.MAX_SAFE_INTEGER);
+export { SQLITE_SAFE_MAX_AMOUNT, SQLITE_SAFE_MIN_AMOUNT };
 
 /**
  * Validate and serialize a TypeScript `bigint` minor-unit amount for SQLite INTEGER storage.
