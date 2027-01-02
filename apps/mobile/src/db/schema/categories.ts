@@ -23,6 +23,7 @@ export const categories = sqliteTable(
   },
   (table) => [
     uniqueIndex('categories_kind_name_unique').on(table.kind, table.name),
+    uniqueIndex('categories_id_kind_unique').on(table.id, table.kind),
     check('categories_kind_check', sql`${table.kind} IN (${categoryKindListSql})`),
     check(
       'categories_name_check',

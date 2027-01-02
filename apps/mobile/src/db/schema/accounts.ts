@@ -5,7 +5,7 @@ import {
   CURRENCY_CODES,
 } from '@pouch/shared';
 import { sql } from 'drizzle-orm';
-import { check, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import { moneyInteger, SQLITE_SAFE_MAX_AMOUNT, SQLITE_SAFE_MIN_AMOUNT } from '../columns/money';
 import { sqlStringList } from './sql-helpers';
@@ -30,6 +30,7 @@ export const accounts = sqliteTable(
     updatedAt: integer('updated_at').notNull(),
   },
   (table) => [
+    uniqueIndex('accounts_id_currency_unique').on(table.id, table.currency),
     check('accounts_type_check', sql`${table.type} IN (${accountTypeListSql})`),
     check('accounts_currency_check', sql`${table.currency} IN (${currencyListSql})`),
     check(

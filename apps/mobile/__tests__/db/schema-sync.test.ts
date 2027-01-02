@@ -34,8 +34,37 @@ function getExportedTables(): SQLiteTable[] {
   );
 }
 
+interface IndexColumnSpec {
+  readonly name: string;
+  readonly desc: boolean;
+}
+
+function parseDrizzleIndexColumn(col: unknown): IndexColumnSpec {
+  if (col && typeof col === 'object' && 'name' in col && typeof col.name === 'string') {
+    return { name: col.name, desc: false };
+  }
+  if (col instanceof SQL || isSQLWrapper(col)) {
+    const query = dialect.sqlToQuery(col.getSQL());
+    expect(query.params, 'Index column expression must not use bind params').toEqual([]);
+    const normalized = normalizeSql(query.sql);
+    const match = /^(?:"[^"]+"\.)?"([^"]+)"(?:\s+(asc|desc))?$/i.exec(normalized);
+    if (!match?.[1]) {
+      throw new Error(`Unsupported index column SQL expression: ${normalized}`);
+    }
+    return {
+      name: match[1],
+      desc: (match[2] ?? 'asc').toLowerCase() === 'desc',
+    };
+  }
+  throw new Error('Unexpected index column definition in Drizzle schema');
+}
+
+function formatIndexColumns(cols: ReadonlyArray<IndexColumnSpec>): string {
+  return cols.map((c) => `${c.name}:${c.desc ? 'desc' : 'asc'}`).join(',');
+}
+
 describe('TypeScript schema and SQL migrations stay in sync', () => {
-  it('matches tables, columns, types, defaults, CHECK expressions & count, unique constraints, foreign keys, and indexes', () => {
+  it('matches tables, columns, types, defaults, CHECK expressions & count, composite FKs, unique constraints, and index directions', () => {
     const { sqlite, db } = createTestDb();
     try {
       runMigrations(db, loadRealMigrations());
@@ -86,7 +115,7 @@ describe('TypeScript schema and SQL migrations stay in sync', () => {
           `columns mismatch for table ${config.name}`,
         ).toEqual(expectedCols);
 
-        // 2. CHECK constraints: exact count (catches extra/removed CHECKs) AND rendered SQL body
+        // 2. CHECK constraints: exact count AND rendered SQL body
         const tableSql = sqlByTable.get(config.name) ?? '';
         const dbCheckCount = (tableSql.match(/CONSTRAINT "[^"]+" CHECK\(/g) ?? []).length;
         expect(dbCheckCount, `CHECK constraint count mismatch on ${config.name}`).toBe(
@@ -107,43 +136,63 @@ describe('TypeScript schema and SQL migrations stay in sync', () => {
           );
         }
 
-        // 3. Foreign keys
-        const dbFks = sqlite.prepare(`PRAGMA foreign_key_list("${config.name}")`).all() as Array<{
+        // 3. Foreign keys: grouped per constraint by `id` and ordered by `seq` (distinguishes composite vs single FKs)
+        const dbFkRows = sqlite
+          .prepare(`PRAGMA foreign_key_list("${config.name}")`)
+          .all() as Array<{
+          id: number;
+          seq: number;
           table: string;
           from: string;
           to: string;
           on_update: string;
           on_delete: string;
         }>;
-        const normalizedDbFks = dbFks
-          .map((fk) => ({
-            table: fk.table,
-            from: fk.from,
-            to: fk.to,
-            onDelete: fk.on_delete.toLowerCase(),
-            onUpdate: fk.on_update.toLowerCase(),
-          }))
-          .sort((a, b) => `${a.from}:${a.table}`.localeCompare(`${b.from}:${b.table}`));
+
+        const fkGroups = new Map<number, typeof dbFkRows>();
+        for (const row of dbFkRows) {
+          const list = fkGroups.get(row.id) ?? [];
+          list.push(row);
+          fkGroups.set(row.id, list);
+        }
+
+        const normalizedDbFks = Array.from(fkGroups.values())
+          .map((rows) => {
+            const ordered = [...rows].sort((a, b) => a.seq - b.seq);
+            const first = ordered[0];
+            return {
+              table: first?.table ?? '',
+              from: ordered.map((r) => r.from),
+              to: ordered.map((r) => r.to),
+              onDelete: (first?.on_delete ?? 'no action').toLowerCase(),
+              onUpdate: (first?.on_update ?? 'no action').toLowerCase(),
+            };
+          })
+          .sort((a, b) =>
+            `${a.table}:${a.from.join(',')}`.localeCompare(`${b.table}:${b.from.join(',')}`),
+          );
 
         const expectedFks = config.foreignKeys
-          .flatMap((fk) => {
+          .map((fk) => {
             const ref = fk.reference();
             const targetTable = getTableConfig(ref.foreignTable).name;
-            return ref.columns.map((col, idx) => ({
+            return {
               table: targetTable,
-              from: col.name,
-              to: ref.foreignColumns[idx]?.name ?? '',
+              from: ref.columns.map((col) => col.name),
+              to: ref.foreignColumns.map((col) => col.name),
               onDelete: (fk.onDelete ?? 'no action').toLowerCase(),
               onUpdate: (fk.onUpdate ?? 'no action').toLowerCase(),
-            }));
+            };
           })
-          .sort((a, b) => `${a.from}:${a.table}`.localeCompare(`${b.from}:${b.table}`));
+          .sort((a, b) =>
+            `${a.table}:${a.from.join(',')}`.localeCompare(`${b.table}:${b.from.join(',')}`),
+          );
 
         expect(normalizedDbFks, `foreign keys mismatch for table ${config.name}`).toEqual(
           expectedFks,
         );
 
-        // 4. Indexes + unique constraints (explicit indexes, column `.unique()`, table `unique()`)
+        // 4. Indexes & unique constraints (including column sort direction via PRAGMA index_xinfo)
         const dbAllIndexes = (
           sqlite.prepare(`PRAGMA index_list("${config.name}")`).all() as Array<{
             name: string;
@@ -154,37 +203,57 @@ describe('TypeScript schema and SQL migrations stay in sync', () => {
 
         const dbIndexEntries = dbAllIndexes
           .map((idx) => {
-            const cols = sqlite.prepare(`PRAGMA index_info("${idx.name}")`).all() as Array<{
-              name: string;
-            }>;
+            const cols = (
+              sqlite.prepare(`PRAGMA index_xinfo("${idx.name}")`).all() as Array<{
+                seqno: number;
+                name: string | null;
+                desc: number;
+                key: number;
+              }>
+            )
+              .filter((c) => c.key === 1)
+              .sort((a, b) => a.seqno - b.seqno)
+              .map(
+                (c): IndexColumnSpec => ({
+                  name: c.name ?? '',
+                  desc: c.desc === 1,
+                }),
+              );
+
+            for (const col of cols) {
+              expect(col.name, `empty column name in index ${idx.name}`).not.toBe('');
+            }
+
             return {
               unique: idx.unique === 1,
-              columns: cols.map((c) => c.name),
+              columns: cols,
             };
           })
           .sort((a, b) =>
-            `${a.unique}:${a.columns.join(',')}`.localeCompare(
-              `${b.unique}:${b.columns.join(',')}`,
+            `${a.unique}:${formatIndexColumns(a.columns)}`.localeCompare(
+              `${b.unique}:${formatIndexColumns(b.columns)}`,
             ),
           );
 
         const expectedIndexEntries = [
           ...config.indexes.map((idx) => ({
             unique: idx.config.unique,
-            columns: idx.config.columns.map((col) => ('name' in col ? col.name : '')),
+            columns: idx.config.columns.map((col) => parseDrizzleIndexColumn(col)),
           })),
           ...config.columns
             .filter((col) => col.isUnique)
             .map((col) => ({
               unique: true,
-              columns: [col.name],
+              columns: [{ name: col.name, desc: false }],
             })),
           ...config.uniqueConstraints.map((uc) => ({
             unique: true,
-            columns: uc.columns.map((col) => col.name),
+            columns: uc.columns.map((col) => ({ name: col.name, desc: false })),
           })),
         ].sort((a, b) =>
-          `${a.unique}:${a.columns.join(',')}`.localeCompare(`${b.unique}:${b.columns.join(',')}`),
+          `${a.unique}:${formatIndexColumns(a.columns)}`.localeCompare(
+            `${b.unique}:${formatIndexColumns(b.columns)}`,
+          ),
         );
 
         expect(dbIndexEntries, `indexes/uniques mismatch for table ${config.name}`).toEqual(

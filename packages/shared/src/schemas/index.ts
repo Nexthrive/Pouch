@@ -26,4 +26,10 @@ export {
   transactionAmountSchema,
   transactionAmountToBigInt,
 } from './money.js';
-export { transactionTypeSchema } from './transaction.js';
+export {
+  createTransactionSchema,
+  createTransferSchema,
+  standardTransactionTypeSchema,
+  transactionNoteSchema,
+  transactionTypeSchema,
+} from './transaction.js';
